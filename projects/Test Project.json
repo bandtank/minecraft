@@ -1,0 +1,50 @@
+{
+  "name": "Test Project",
+  "origin": {
+    "x": -39788,
+    "y": 76,
+    "z": 250
+  },
+  "placements": [
+    {
+      "name": "House 0",
+      "profile": "Test House",
+      "offset": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "alpha": 0
+    },
+    {
+      "name": "House 1",
+      "profile": "Test House",
+      "offset": {
+        "x": 22,
+        "y": 0,
+        "z": 0
+      },
+      "alpha": 0
+    },
+    {
+      "name": "House 2",
+      "profile": "Test House",
+      "offset": {
+        "x": 0,
+        "y": 0,
+        "z": -25
+      },
+      "alpha": 180
+    },
+    {
+      "name": "House 3",
+      "profile": "Test House",
+      "offset": {
+        "x": 22,
+        "y": 0,
+        "z": -25
+      },
+      "alpha": 180
+    }
+  ]
+}

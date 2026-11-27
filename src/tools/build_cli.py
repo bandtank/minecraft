@@ -23,3 +23,29 @@ def prompt(label, default=None, convert=str):
       return convert(value) if value else default
     except ValueError:
       print("Enter a whole number." if convert is int else "Enter a valid value.")
+
+
+def show_project(project, placements):
+  from .project_settings import project_bounds
+
+  print(f"Project: {project.name}")
+  o = project.origin
+  print(f"Grid origin: X={o.x}, Y={o.y}, Z={o.z}")
+  widths = (24, 24, 7, 7, 7, 7, 10, 7, 10)
+  headers = ("PLACEMENT", "PROFILE", "DX", "DY", "DZ", "ALPHA", "X", "Y", "Z")
+  rows = [headers]
+  for placement, profile in placements:
+    offset, world = placement.offset, profile.origin
+    rows.append((placement.name, placement.profile, str(offset.x), str(offset.y), str(offset.z), str(placement.alpha),
+                 str(world.x), str(world.y), str(world.z)))
+  for index, row in enumerate(rows):
+    cells = []
+    for column, (value, width) in enumerate(zip(row, widths)):
+      if len(value) > width:
+        value = value[:width - 3] + "..."
+      cells.append(value.ljust(width) if column < 2 else value.rjust(width))
+    print(" | ".join(cells))
+    if index == 0:
+      print("-+-".join("-" * width for width in widths))
+  low, high = project_bounds(placements)
+  print(f"Overall build bounds (inclusive): {low} through {high}")

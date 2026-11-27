@@ -170,7 +170,7 @@ class MemoryRCON(MinecraftBuilder):
       return 'The game is frozen' if self.frozen else 'The game is running normally at 20 ticks per second'
     if command.startswith('tick '):
       self.frozen = command == 'tick freeze'
-      return 'The game is frozen' if self.frozen else 'The game is unfrozen'
+      return 'The game is frozen' if self.frozen else 'The game is running normally'
     if ' run kill ' in command:
       return 'No entity was found'
     if command.startswith('place template '):
@@ -203,7 +203,7 @@ class MemoryRCON(MinecraftBuilder):
         entity = deepcopy(entry['nbt'])
         entity.update({key: nbtlib.Int(value) for key, value in zip(('x', 'y', 'z'), position)})
         self.entities[position] = entity
-    return 'Placed template at position'
+    return f'Loaded template "{arguments[2]}" at {origin[0]}, {origin[1]}, {origin[2]}'
 
 
 class RemoteFixture:

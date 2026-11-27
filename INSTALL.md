@@ -228,6 +228,7 @@ Everything lives beneath the `~/Minecraft` checkout created in section 2:
     minecraft.service
   src/
     check_aws.py
+    projects.py
     reset.py
     ip_update.py
     mc_onedrive_backup.sh
@@ -462,6 +463,27 @@ Create that placement profile and select its coordinates first. Reset restores
 blocks and block-entity data inside the captured bounds; it does not rewind
 players, existing mobs, or the whole world. See the
 [landscape workflow](README.md#targeted-landscape-capture-and-reset) for details.
+
+### Projects
+
+Use `python src/projects.py create` to assemble profiles at offsets from a stored
+project origin. Each placement can have alpha 0, 90, 180, or 270 degrees. Existing
+profile files keep their standalone coordinates. Project previews work without
+a server connection:
+
+```bash
+python src/projects.py
+python src/build.py --project "Riverside Village" --preview
+python src/build.py --project "Riverside Village"
+python src/reset.py --project "Riverside Village" --preview
+python src/reset.py --project "Riverside Village"
+```
+
+Create the named project before using those build commands. All component
+snapshots are captured before construction and stored separately in the
+workstation's `.snapshots/projects/` directory. See the
+[project layout guide](README.md#projects-and-relative-placement) for the JSON
+format and orientation convention.
 
 ## 9. Connect rclone to OneDrive
 

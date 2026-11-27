@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import json
 import os
+from pathlib import Path
 import re
 import shlex
 import subprocess
@@ -109,7 +110,7 @@ def frozen_ticks(mc):
     yield
   finally:
     if not already_frozen:
-      checked_command(mc, "tick unfreeze", ("unfrozen",))
+      checked_command(mc, "tick unfreeze", ("unfrozen", "running normally"))
 
 
 def verify_target(snapshot, settings, identity, bounds=None):
@@ -129,11 +130,11 @@ def verify_live_world(mc, identity):
     raise ValueError("RCON and SSH point to different worlds. Check the connection settings.")
 
 
-def ensure_original(mc, profile, bounds):
+def ensure_original(mc, profile, bounds, *, path=None):
   settings = ssh_settings()
   identity = json.loads(remote_command(settings, ["--describe"]))
   verify_live_world(mc, identity)
-  path = snapshot_path(profile.name)
+  path = Path(path) if path is not None else snapshot_path(profile.name)
   if path.exists():
     snapshot = read_snapshot(path)
     verify_target(snapshot, settings, identity, bounds)
@@ -194,6 +195,6 @@ def place_original(mc, snapshot, templates):
     for index, template in enumerate(templates, 1):
       x, y, z = template["origin"]
       command = f"place template {template['template']} {x} {y} {z} none none 1.0 0 strict"
-      checked_command(mc, command, ("placed",))
+      checked_command(mc, command, ("placed", "loaded template"))
       print(f"Restored landscape section {index}/{len(templates)}")
     checked_command(mc, "save-all flush", ("saved the game",))

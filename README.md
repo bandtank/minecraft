@@ -20,6 +20,7 @@ The server checkout lives at `~/Minecraft`; scripts run directly from the repo.
     reset.py                      # Restore the locally captured landscape
     connect.py                    # RCON setup and connection check
     profiles.py                   # Create, edit, copy, and list placements
+    projects.py                   # Groups of profiles with relative positions and yaw
     ip_update.py                  # Route 53 updater
     check_aws.py                  # AWS profile identity check
     mc_onedrive_backup.sh          # OneDrive backup and retention
@@ -29,7 +30,8 @@ The server checkout lives at `~/Minecraft`; scripts run directly from the repo.
       small house/                # Cottage and landscaped showcase plot
   profiles/
     Test Castle.json               # Original citadel placement
-  .snapshots/                     # Original plots on the workstation (ignored)
+  projects/                       # Saved project origins and component layouts
+  .snapshots/                     # Profile/project originals on the workstation (ignored)
   server/                         # Server JAR, worlds, properties (ignored)
   logs/                           # Updater output (*.log ignored)
 ```
@@ -105,6 +107,91 @@ The `Test Castle` profile uses the `obsidian-citadel` design at the original loc
 This design has a fixed courtyard and keep and requires width and length of at
 least 80. Those settings are coordinate spans: 80 includes 81 block positions.
 Its origin is the minimum X/Z corner at ground-floor Y; the gate faces +Z.
+
+## Projects and relative placement
+
+A project combines profiles into an ordered layout. The project stores a world
+origin. Each component references a profile and stores its own name, relative
+X/Y/Z offset, and `alpha` (horizontal rotation). A profile can appear more than
+once, and its standalone coordinates and settings file are not changed.
+
+```bash
+python src/projects.py
+python src/projects.py create
+python src/projects.py edit "Riverside Village"
+python src/projects.py copy "Riverside Village" "Hilltop Village"
+python src/build.py --project "Riverside Village" --preview
+python src/build.py --project "Riverside Village"
+python src/reset.py --project "Riverside Village" --preview
+python src/reset.py --project "Riverside Village"
+```
+
+With no arguments, `projects.py` lists saved projects in a fixed-width table.
+`create` asks for the project name, world origin, source profiles, placement
+names, offsets, and alpha. `edit` can keep, edit, remove, or add placements.
+`copy` keeps the layout and asks for a new world origin.
+
+For example, `projects/Riverside Village.json` could contain:
+
+```json
+{
+  "name": "Riverside Village",
+  "origin": {"x": -39800, "y": 64, "z": 256},
+  "placements": [
+    {
+      "name": "Baker's House",
+      "profile": "Test House",
+      "offset": {"x": 0, "y": 0, "z": 0},
+      "alpha": 0
+    },
+    {
+      "name": "Blacksmith",
+      "profile": "Test House",
+      "offset": {"x": 30, "y": 0, "z": 0},
+      "alpha": 90
+    }
+  ]
+}
+```
+
+`world origin = project origin + component offset`. The project's origin is the
+minimum-X/minimum-Z grid anchor, and Y is its reference floor height. Offsets can
+be positive or negative. The source profile's standalone origin is ignored
+inside the project. Landscaping can extend beyond component anchors; preview
+reports the actual overall bounds.
+
+Alpha rotates **clockwise when viewed from above**, keeping the plot's minimum
+X/Z corner fixed and leaving Y unchanged. A 180-degree turn keeps the same plot;
+90 and 270 degrees swap its X/Z dimensions. Use 0, 90, 180, or 270 degrees. Negative angles and
+full turns normalize to the equivalent orientation. A small house starts with
+its front door facing -Z; alpha 90 faces it toward +X. Quarter-turns also rotate
+stairs, doors, log axes, connected panes, summoned entities, and coordinates in
+command blocks. Existing fill, setblock, clone, forceload, and summon commands
+are supported; builders using other spatial commands need corresponding
+rotation handling.
+
+Before building anything, a project captures every component's **rotated** plot.
+Local snapshots are stored at:
+
+```text
+.snapshots/projects/<project name>/
+  manifest.json
+  <placement name>.json.gz
+  <capture id>/<placement name>.json.gz  # fresh snapshots on rebuild
+```
+
+They are independent of standalone profile snapshots. Capturing all plots first
+keeps overlapping components out of each other's original landscape. Builds run
+in file order; project reset restores them in reverse order and leaves gaps
+between the plots untouched. Reset uses the saved manifest, so it works even if
+the project or source profile files have since been removed or edited.
+
+Every project rebuild restores the previous placements, captures fresh snapshots
+for the current layout, and then builds. This also handles added, removed, moved,
+or rotated components without a separate reset command. Use `projects.py copy`
+with a new name and origin to keep another instance of the layout elsewhere.
+The manifest points to the current snapshots. `--profile` and `--project` are
+mutually exclusive on build/reset; neither has a default.
 
 ## Small house showcase
 
@@ -188,9 +275,10 @@ On the first real build, the runner:
 
 Snapshots include air, full block states, and block-entity data such as container
 contents and sign text. They contain only the plot, rather than full chunks or a
-full-world backup. A failed capture stops construction. Re-running a build reuses
-its original snapshot, keeping a partially built structure out of the baseline.
-Use a copied profile for a different location.
+full-world backup. A failed capture stops construction. Re-running a standalone
+profile build reuses its original snapshot, keeping a partially built structure
+out of the baseline. Use a copied profile for a different location. Project
+builds restore the previous landscape and recapture before building again.
 
 Reset uses the saved bounds and world identity, independent of later edits to
 the design. It uploads temporary vanilla structure templates, briefly freezes
