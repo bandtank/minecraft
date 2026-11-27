@@ -5,7 +5,6 @@ import json
 import os
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-import shlex
 import sys
 
 from .environment import load_environment
@@ -81,7 +80,7 @@ def load_profile(name):
     data = json.loads(profile_path(name).read_text())
     profile = BuildProfile(**{**data, "origin": Origin(**data["origin"])})
   except FileNotFoundError:
-    raise ValueError(f"Profile '{name}' not found. Run python src/profiles.py create {shlex.quote(name)} to create it.") from None
+    raise ValueError(f"Profile '{name}' not found. Run python src/profiles.py create to create it.") from None
   except (KeyError, TypeError, json.JSONDecodeError) as exc:
     raise ValueError(f"Invalid profile '{name}': {exc}") from None
   if profile.name != name:

@@ -3,6 +3,7 @@ botocore==1.43.124
 dnspython==2.9.2
 dotenv==0.9.9
 jmespath==1.1.0
+nbtlib==2.0.4
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.4
 rcon==2.4.9

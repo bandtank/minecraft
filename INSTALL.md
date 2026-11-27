@@ -228,6 +228,7 @@ Everything lives beneath the `~/Minecraft` checkout created in section 2:
     minecraft.service
   src/
     check_aws.py
+    reset.py
     ip_update.py
     mc_onedrive_backup.sh
     tools/
@@ -408,7 +409,7 @@ command. Then verify the profile tools without building anything:
 python src/check_aws.py
 python src/connect.py --check
 python src/profiles.py
-python src/build.py --profile obsidian-citadel --preview
+python src/build.py --profile "Test Castle" --preview
 ```
 
 For tools running on another computer, install the repository dependencies there
@@ -427,6 +428,40 @@ Host Minecraft
 Use the actual private-key path. Start `ssh -N Minecraft` in another terminal
 before running `python src/connect.py` or a build on that computer. The same
 loopback host and port reach the server through the tunnel.
+
+### Workstation landscape snapshots
+
+For build/reset commands run from your computer, keep the checkout on both
+machines current and install `requirements.txt` in both virtual environments.
+The added `nbtlib` dependency is needed by the server-side world reader as well
+as the workstation's snapshot tools.
+
+In your computer's `.env`, configure SSH access to the same server as RCON:
+
+```dotenv
+SERVER_SSH_HOST=Minecraft
+SERVER_REPO_DIR=/home/anthony/Minecraft
+# Optional if server.properties level-name does not identify the intended world.
+# SERVER_WORLD_DIR=/home/anthony/Minecraft/server/world
+```
+
+Start the RCON tunnel as above. Before its first build, each placement gets a
+compressed original-landscape snapshot in your computer's `.snapshots/` folder.
+No full backup or server shutdown is involved. Reset uses temporary vanilla
+structure templates and briefly freezes game ticks while restoring the plot.
+This requires Minecraft Java Edition 1.21.5+ for `strict` placement.
+
+```bash
+python src/build.py --profile "small house" --preview
+python src/build.py --profile "small house"
+python src/reset.py --profile "small house" --preview
+python src/reset.py --profile "small house"
+```
+
+Create that placement profile and select its coordinates first. Reset restores
+blocks and block-entity data inside the captured bounds; it does not rewind
+players, existing mobs, or the whole world. See the
+[landscape workflow](README.md#targeted-landscape-capture-and-reset) for details.
 
 ## 9. Connect rclone to OneDrive
 

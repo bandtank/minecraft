@@ -45,12 +45,13 @@ def choose_build():
     raise ValueError("Add a build under src/builds/<name>/ before creating a profile.")
   print("Available builds: " + ", ".join(builds))
   default = builds[0] if len(builds) == 1 else None
-  name = prompt("Build name", default)
-  load_build(name)
-  return name
+  build_name = prompt("Build design", default)
+  load_build(build_name)
+  return build_name
 
 
-def create_profile(name):
+def create_profile():
+  name = prompt("Profile name")
   if profile_path(name).exists():
     raise ValueError(
       f"Profile '{name}' already exists. Use python src/profiles.py edit {shlex.quote(name)}."
@@ -87,7 +88,8 @@ def prompt_settings(profile, fields):
 
 def edit_profile(profile):
   builder = load_build(profile.build)
-  print(f"Build: {profile.build}. Enter keeps displayed values.")
+  print(f"Profile: {profile.name} | Build: {profile.build}")
+  print("Enter keeps displayed values.")
   while True:
     origin = prompt_origin(profile.origin)
     settings = prompt_settings(profile, builder.SETTINGS)
@@ -115,7 +117,7 @@ def run_command(args):
   names = sorted(path.stem for path in PROFILES_DIR.glob("*.json"))
   print("Saved profiles: " + (", ".join(names) or "none"))
   if args.command == "create":
-    profile = create_profile(args.name)
+    profile = create_profile()
   elif args.command == "copy":
     profile = copy_profile(args.source, args.name)
   else:
@@ -126,11 +128,9 @@ def run_command(args):
 def create_parser():
   parser = argparse.ArgumentParser(description=__doc__)
   commands = parser.add_subparsers(dest="command")
-  for command in ("create", "edit"):
-    subparser = commands.add_parser(
-      command, help=f"{command.capitalize()} a placement profile"
-    )
-    subparser.add_argument("name", help="Profile name")
+  commands.add_parser("create", help="Create a placement profile interactively")
+  edit = commands.add_parser("edit", help="Edit a placement profile")
+  edit.add_argument("name", help="Profile name")
   copy = commands.add_parser("copy", help="Duplicate a profile and edit its new placement")
   copy.add_argument("source", help="Existing profile name")
   copy.add_argument("name", help="New profile name")

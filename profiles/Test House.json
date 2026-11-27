@@ -1,0 +1,12 @@
+{
+  "name": "Test House",
+  "build": "small house",
+  "origin": {
+    "x": -39796,
+    "y": 64,
+    "z": 256
+  },
+  "settings": {
+    "yard_margin": 4
+  }
+}

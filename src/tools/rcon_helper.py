@@ -23,14 +23,19 @@ class MinecraftBuilder:
       pass
 
   def cmd(self, command: str):
+    tag = getattr(self, "entity_tag", None)
+    if tag and command.startswith("summon "):
+      from .plot_snapshot import tag_summon
+      command = tag_summon(command, tag)
     try:
-      self.client.run(command)
+      response = self.client.run(command)
     except OSError:
       self.close()
       time.sleep(0.2)
       self.client = self._connect()
-      self.client.run(command)
+      response = self.client.run(command)
     time.sleep(self.delay)
+    return response
 
   def setblock(self, x: int, y: int, z: int, block: str):
     self.cmd(f"setblock {x} {y} {z} {block}")

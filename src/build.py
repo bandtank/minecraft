@@ -3,6 +3,7 @@ import argparse
 
 from tools.build_cli import show_preview
 from tools.build_settings import load_build, load_connection, load_profile
+from tools.landscape import ensure_original, entity_tag
 
 
 def run_build(profile):
@@ -12,6 +13,8 @@ def run_build(profile):
   builder = load_build(profile.build)
   mc = MinecraftBuilder(connection.host, connection.port, connection.password)
   try:
+    snapshot = ensure_original(mc, profile, builder.bounds(profile))
+    mc.entity_tag = entity_tag(snapshot)
     builder.build(mc, profile)
   finally:
     mc.close()

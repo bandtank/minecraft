@@ -16,7 +16,8 @@ The server checkout lives at `~/Minecraft`; scripts run directly from the repo.
     minecraft.service             # Linked into /etc/systemd/system/
     cron.txt                      # Updater and backup schedules
   src/
-    build.py                      # Generic build runner
+    build.py                      # Capture original plot, then build
+    reset.py                      # Restore the locally captured landscape
     connect.py                    # RCON setup and connection check
     profiles.py                   # Create, edit, copy, and list placements
     ip_update.py                  # Route 53 updater
@@ -24,9 +25,11 @@ The server checkout lives at `~/Minecraft`; scripts run directly from the repo.
     mc_onedrive_backup.sh          # OneDrive backup and retention
     tools/                        # Shared code and service stop helper
     builds/
-      obsidian-citadel/            # Design source and related modules
+      obsidian-citadel/            # Castle design
+      small house/                # Cottage and landscaped showcase plot
   profiles/
-    obsidian-citadel.json          # Original placement
+    Test Castle.json               # Original citadel placement
+  .snapshots/                     # Original plots on the workstation (ignored)
   server/                         # Server JAR, worlds, properties (ignored)
   logs/                           # Updater output (*.log ignored)
 ```
@@ -64,16 +67,19 @@ different locations. Every build invocation requires an explicit profile.
 
 ```bash
 python src/profiles.py
-python src/profiles.py create mountain-citadel
+python src/profiles.py create
 python src/profiles.py edit mountain-citadel
 python src/profiles.py copy mountain-citadel riverside-citadel
 ```
+
+`create` asks for the profile name first, followed by the build design,
+coordinates, and settings. It does not take a name argument.
 
 Names can include spaces, uppercase letters, Unicode, and punctuation. Quote
 names containing spaces or shell characters in commands:
 
 ```bash
-python src/profiles.py create "Test Castle"
+python src/profiles.py create  # Enter Test Castle at the profile-name prompt
 python src/profiles.py copy "Test Castle" "Castle by the River"
 python src/build.py --profile "Test Castle" --preview
 ```
@@ -86,17 +92,44 @@ profiles; editing one does not change the original. Profiles live in
 ## Run a build
 
 ```bash
-python src/build.py --profile obsidian-citadel --preview
-python src/build.py --profile obsidian-citadel
+python src/build.py --profile "Test Castle" --preview
+python src/build.py --profile "Test Castle"
 ```
 
 Preview displays settings and affected bounds without connecting to the server.
 Project paths resolve from the checkout, regardless of the working directory.
+Before a real build, the runner captures the original landscape as described
+below. Preview does not capture or change anything.
 
-The `obsidian-citadel` profile uses the original location X=-40011, Y=80, Z=152.
+The `Test Castle` profile uses the `obsidian-citadel` design at the original location X=-40011, Y=80, Z=152.
 This design has a fixed courtyard and keep and requires width and length of at
 least 80. Those settings are coordinate spans: 80 includes 81 block positions.
 Its origin is the minimum X/Z corner at ground-floor Y; the gate faces +Z.
+
+## Small house showcase
+
+The `small house` design is a furnished 9×11 cottage with cream walls, dark timber
+trim, six windows, manually operated front and back doors, a spruce pitched roof,
+a brick fireplace, and a smoking chimney. Its lawn has stone paths, clipped
+hedges, flower beds, and lantern posts.
+
+Create a named placement and choose **small house** when prompted for the build:
+
+```bash
+python src/profiles.py create  # Enter small house at the profile-name prompt
+python src/build.py --profile "small house" --preview
+```
+
+Choose the coordinates for the demonstration in the profile wizard. The origin
+is the minimum X/Z corner of the house floor, and the front door faces -Z.
+`yard_margin` defaults to 4, producing a 17×19 plot; the reported bounds include
+two blocks below floor level and the chimney cap 12 blocks above it. The build
+levels its plot and clears the reported volume. Placement profiles are separate
+from the design, so the same house can be demonstrated elsewhere.
+
+Use the targeted landscape reset below for the showcase. Choose the placement
+coordinates before the first build; the design does not create a profile
+implicitly.
 
 ## Add a build design
 
@@ -115,8 +148,72 @@ A builder provides:
 `profile.origin` contains `x`, `y`, and `z`; `profile.settings` contains the
 options. Each builder manages the chunk loading it needs.
 
-Reset and original-landscape restoration are deferred. The legacy
-`src/reset_castle.py` has not been migrated to the profile-based tools.
+## Targeted landscape capture and reset
+
+Build and reset run on your computer. Keep the SSH RCON tunnel open and make
+sure both computers have the current repository and dependencies:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Set these values in your computer's `.env`:
+
+```dotenv
+SERVER_SSH_HOST=Minecraft
+SERVER_REPO_DIR=/home/your_user/Minecraft
+# Optional override; otherwise read server/server.properties level-name remotely.
+# SERVER_WORLD_DIR=/home/your_user/Minecraft/server/world
+```
+
+`SERVER_SSH_HOST` must reach the same server as the RCON connection, using SSH
+keys or your SSH agent. `SERVER_REPO_DIR` is the absolute checkout path on that
+server. Snapshot SSH sessions disable forwarding so they can coexist with your
+existing RCON tunnel.
+
+```bash
+python src/build.py --profile "small house" --preview
+python src/build.py --profile "small house"
+python src/reset.py --profile "small house" --preview
+python src/reset.py --profile "small house"
+```
+
+On the first real build, the runner:
+
+1. Loads the chunks covered by the design's inclusive `bounds()`.
+2. Briefly disables autosaving and flushes the world to disk.
+3. Reads only the affected blocks from the server's saved chunk files over SSH.
+4. Saves `.snapshots/<profile name>.json.gz` **on your computer**, then resumes
+   saving and begins construction. It preserves an already-paused saving state.
+
+Snapshots include air, full block states, and block-entity data such as container
+contents and sign text. They contain only the plot, rather than full chunks or a
+full-world backup. A failed capture stops construction. Re-running a build reuses
+its original snapshot, keeping a partially built structure out of the baseline.
+Use a copied profile for a different location.
+
+Reset uses the saved bounds and world identity, independent of later edits to
+the design. It uploads temporary vanilla structure templates, briefly freezes
+game ticks, clears the plot, and places the saved blocks and block-entity data.
+It restores the previous tick-freeze state and removes the temporary disk files;
+the original snapshot stays on your computer for another reset. Mobs summoned
+by this build are tagged so reset can remove them without targeting unrelated
+animals. Existing mobs, players, biomes, and scheduled ticks are not snapshotted.
+Changes caused outside the reported plot are outside the restore volume.
+
+Requires **Java Edition 1.21.5 or newer**, using vanilla `strict` placement to
+avoid block and shape updates during restoration. See
+[Mojang's command changes](https://www.minecraft.net/en-us/article/minecraft-snapshot-25w02a).
+The reader supports the 1.18+ block-state format and detects both the older
+Overworld region layout and the
+[newer dimension layout](https://www.minecraft.net/en-us/article/minecraft-26-1-snapshot-6).
+Region compression can be gzip, deflate (the normal setting), or uncompressed;
+other compression formats report an error before building. The current builds
+and snapshot helper target the Overworld.
+
+A landscape snapshot must exist before construction. Builds made before this
+feature cannot be reset to their original terrain from the current world data.
+The unrelated OneDrive backup schedule remains separate from this workflow.
 
 ## Server automation
 

@@ -227,3 +227,6 @@ __marimo__/
 # Minecraft server data and temporary backup archives
 /server/
 /.backups/
+
+# Original plot snapshots captured on the builder workstation
+/.snapshots/
