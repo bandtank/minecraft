@@ -207,6 +207,10 @@ avoid block and shape updates during restoration. See
 The reader supports the 1.18+ block-state format and detects both the older
 Overworld region layout and the
 [newer dimension layout](https://www.minecraft.net/en-us/article/minecraft-26-1-snapshot-6).
+It accepts legacy `Name`/`Properties` palettes and the compact string or
+`id`/`properties` palettes introduced in
+[Minecraft 26.3 Snapshot 7](https://www.minecraft.net/en-us/article/minecraft-26-3-snapshot-7),
+and writes reset templates using the captured palette format.
 Region compression can be gzip, deflate (the normal setting), or uncompressed;
 other compression formats report an error before building. The current builds
 and snapshot helper target the Overworld.

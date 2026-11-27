@@ -55,8 +55,15 @@ class RegionReader:
 
 
 def block_state(entry):
-  name = str(entry["Name"])
-  properties = entry.get("Properties", {})
+  if isinstance(entry, str):
+    return str(entry)
+  if not isinstance(entry, dict):
+    raise ValueError(f"Unsupported block-state entry: {entry!r}")
+  name = entry.get("Name", entry.get("id", entry.get("")))
+  if not isinstance(name, str) or not name:
+    raise ValueError(f"Block-state entry has no block ID: {entry!r}")
+  name = str(name)
+  properties = entry.get("Properties", entry.get("properties", {}))
   if not properties:
     return name
   values = ",".join(f"{key}={value}" for key, value in sorted(properties.items()))
@@ -67,7 +74,9 @@ class Section:
 
   def __init__(self, section):
     states = section.get("block_states", {})
-    self.palette = [block_state(entry) for entry in states.get("palette", [])]
+    entries = states.get("palette", [])
+    self.palette = [block_state(entry) for entry in entries]
+    self.palette_format = "id" if any(isinstance(entry, str) or "Name" not in entry for entry in entries) else "Name"
     self.data = states.get("data", [])
     if not self.palette:
       if len(self.data):

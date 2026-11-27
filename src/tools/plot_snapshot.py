@@ -37,11 +37,14 @@ def capture(world_dir, bounds):
   blocks = array("I", [0]) * volume(bounds)
   entities = []
   data_version = 0
+  palette_format = "Name"
   for cx in range(low[0] // 16, high[0] // 16 + 1):
     for cz in range(low[2] // 16, high[2] // 16 + 1):
       chunk = reader.read_chunk(cx, cz)
       data_version = max(data_version, int(chunk["DataVersion"]))
       sections = {int(section["Y"]): Section(section) for section in chunk["sections"]}
+      if any(section.palette_format == "id" for section in sections.values()):
+        palette_format = "id"
       for y in range(low[1], high[1] + 1):
         section = sections.get(y // 16)
         if section is None:
@@ -61,6 +64,7 @@ def capture(world_dir, bounds):
   return {
     "version": 1,
     "data_version": data_version,
+    "palette_format": palette_format,
     "id": uuid.uuid4().hex,
     "created_at": datetime.now(timezone.utc).isoformat(),
     "world": str(Path(world_dir).resolve()),

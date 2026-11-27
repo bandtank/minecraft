@@ -11,21 +11,23 @@ TILE_SIZE = 32
 NAMESPACE = "world_tools"
 
 
-def palette_entry(state):
+def palette_entry(state, name_key="Name"):
   name, separator, properties = state.partition("[")
-  entry = nbtlib.Compound({"Name": nbtlib.String(name)})
+  entry = nbtlib.Compound({name_key: nbtlib.String(name)})
   if separator:
     if not properties.endswith("]"):
       raise ValueError(f"Invalid block state: {state}")
     values = dict(item.split("=", 1) for item in properties[:-1].split(","))
-    entry["Properties"] = nbtlib.Compound({key: nbtlib.String(value) for key, value in values.items()})
+    properties_key = "properties" if name_key == "id" else "Properties"
+    entry[properties_key] = nbtlib.Compound({key: nbtlib.String(value) for key, value in values.items()})
   return entry
 
 
 def template_tiles(snapshot):
   blocks = decode(snapshot)
   low, high = snapshot["bounds"]
-  palette = nbtlib.List[nbtlib.Compound]([palette_entry(state) for state in snapshot["palette"]])
+  name_key = snapshot.get("palette_format", "Name")
+  palette = nbtlib.List[nbtlib.Compound]([palette_entry(state, name_key) for state in snapshot["palette"]])
   entities = {tuple(entity["position"]): nbtlib.parse_nbt(entity["nbt"])
               for entity in snapshot["block_entities"]}
   for x in range(low[0], high[0] + 1, TILE_SIZE):

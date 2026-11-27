@@ -255,6 +255,65 @@ class LandscapeTests(unittest.TestCase):
     with redirect_stdout(StringIO()):
       return landscape.ensure_original(self.mc, self.profile, self.bounds)
 
+  def test_string_block_palettes(self):
+    uniform = Section(nbtlib.Compound({'block_states': nbtlib.Compound({
+      'palette': nbtlib.List[nbtlib.String](['minecraft:air']),
+    })}))
+    self.assertEqual(uniform.state(15, -1, 15), 'minecraft:air')
+    self.assertEqual(uniform.palette_format, 'id')
+    packed = Section(nbtlib.Compound({'block_states': nbtlib.Compound({
+      'palette': nbtlib.List[nbtlib.String](['minecraft:stone', 'minecraft:air']),
+      'data': nbtlib.LongArray([0x1010101010101010] * 256),
+    })}))
+    self.assertEqual(packed.state(0, 0, 0), 'minecraft:stone')
+    self.assertEqual(packed.state(1, 0, 0), 'minecraft:air')
+
+  def test_new_compound_and_wrapped_string_block_states(self):
+    entries = [nbtlib.Compound({'id': nbtlib.String('minecraft:grass_block'),
+                              'properties': nbtlib.Compound({'snowy': nbtlib.String('false')})}),
+               nbtlib.Compound({'': nbtlib.String('minecraft:air')})]
+    section = Section(nbtlib.Compound({'block_states': nbtlib.Compound({
+      'palette': nbtlib.List[nbtlib.Compound](entries),
+      'data': nbtlib.LongArray([0x1010101010101010] * 256),
+    })}))
+    self.assertEqual(section.state(0, 0, 0), 'minecraft:grass_block[snowy=false]')
+    self.assertEqual(section.state(1, 0, 0), 'minecraft:air')
+    self.assertEqual(section.palette_format, 'id')
+    with self.assertRaises(ValueError):
+      block_state(nbtlib.Compound())
+
+  def test_new_palette_capture_house_build_and_reset(self):
+    for chunk in self.chunks.values():
+      chunk['DataVersion'] = nbtlib.Int(5023)
+      for section in chunk['sections']:
+        entries = []
+        for old in section['block_states']['palette']:
+          if 'Properties' in old:
+            entries.append(nbtlib.Compound({'id': old['Name'], 'properties': old['Properties']}))
+          else:
+            entries.append(nbtlib.Compound({'': old['Name']}))
+        section['block_states']['palette'] = nbtlib.List[nbtlib.Compound](entries)
+      # Uniform air sections above the plot still appear in real saved chunks.
+      chunk['sections'].append(nbtlib.Compound({'Y': nbtlib.Byte(1), 'block_states': nbtlib.Compound({
+        'palette': nbtlib.List[nbtlib.String](['minecraft:air']),
+      })}))
+    write_regions(self.directory / 'dimensions/minecraft/overworld/region', self.chunks)
+    snapshot = capture(self.directory, self.bounds)
+    snapshot['world_identity'] = world_identity(self.directory)
+    self.assertEqual(snapshot['palette_format'], 'id')
+    self.assertEqual(snapshot_blocks(snapshot), snapshot_blocks(self.snapshot))
+    _, _, template = next(template_tiles(snapshot))
+    self.assertTrue(all('id' in entry and 'Name' not in entry for entry in template['palette']))
+    self.assertTrue(any('properties' in entry for entry in template['palette']))
+    self.remote.snapshot = snapshot
+    self.mc = MemoryRCON(snapshot, self.directory)
+    baseline = self.capture_original()
+    with redirect_stdout(StringIO()):
+      load_build('small house').build(self.mc, self.profile)
+      landscape.restore_original(self.mc, baseline)
+    self.assertEqual(self.mc.blocks, snapshot_blocks(snapshot))
+    self.assertEqual(self.mc.entities[-3, 0, 5], self.chest)
+
   def test_negative_coordinates_and_padded_palette_data(self):
     bounds = ((-2, -2, -2), (2, 2, 2))
     directory = self.root / 'pattern-world'
