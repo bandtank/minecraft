@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .geometry import CastleGeometry
+from .geometry import CastleGeometry, fill_ring
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -19,29 +19,19 @@ class CurtainWalls:
     wh = g.wall_height - 1
 
     # Solid 3-thick blast-proof wall (outer obsidian, inner 2 layers reinforced deepslate, no water)
-    self.mc.safe_fill(g.x1, g.y, g.z1, g.x2, g.y + wh, g.z2, "obsidian")
-    self.mc.safe_fill(
-        g.x1 + 1,
-        g.y,
-        g.z1 + 1,
-        g.x2 - 1,
-        g.y + wh,
-        g.z2 - 1,
-        "reinforced_deepslate",
+    fill_ring(self.mc, g.x1, g.y, g.z1, g.x2, g.y + wh, g.z2, 1, "obsidian")
+    fill_ring(
+      self.mc, g.x1 + 1, g.y, g.z1 + 1,
+      g.x2 - 1, g.y + wh, g.z2 - 1, 2, "reinforced_deepslate",
     )
     self.mc.safe_fill(
         g.x1 + 3, g.y, g.z1 + 3, g.x2 - 3, g.y + wh, g.z2 - 3, "air"
     )
 
     top = g.y + g.wall_height
-    self.mc.safe_fill(
-        g.x1 - 1,
-        top,
-        g.z1 - 1,
-        g.x2 + 1,
-        top,
-        g.z2 + 1,
-        "reinforced_deepslate",
+    fill_ring(
+      self.mc, g.x1 - 1, top, g.z1 - 1,
+      g.x2 + 1, top, g.z2 + 1, 5, "reinforced_deepslate",
     )
     self.mc.safe_fill(g.x1 + 4, top, g.z1 + 4, g.x2 - 4, top, g.z2 - 4, "air")
 

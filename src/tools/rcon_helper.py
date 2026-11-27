@@ -1,4 +1,3 @@
-import shlex
 import time
 from rcon.source import Client
 
@@ -24,14 +23,13 @@ class MinecraftBuilder:
       pass
 
   def cmd(self, command: str):
-    parts = shlex.split(command)
     try:
-      self.client.run(*parts)
+      self.client.run(command)
     except OSError:
       self.close()
       time.sleep(0.2)
       self.client = self._connect()
-      self.client.run(*parts)
+      self.client.run(command)
     time.sleep(self.delay)
 
   def setblock(self, x: int, y: int, z: int, block: str):
@@ -40,21 +38,32 @@ class MinecraftBuilder:
   def safe_fill(
       self, x1: int, y1: int, z1: int, x2: int, y2: int, z2: int, block: str
   ):
-    """Slices volumes into chunks under Minecraft's 32,768 block /fill limit."""
-    min_x, max_x = min(x1, x2), max(x1, x2)
-    min_y, max_y = min(y1, y2), max(y1, y2)
-    min_z, max_z = min(z1, z2), max(z1, z2)
+    """Split oversized volumes along their longest axis; keep small fills intact."""
+    lower = [min(x1, x2), min(y1, y2), min(z1, z2)]
+    upper = [max(x1, x2), max(y1, y2), max(z1, z2)]
+    pending = [(lower, upper)]
+    while pending:
+      lower, upper = pending.pop()
+      sizes = [high - low + 1 for low, high in zip(lower, upper)]
+      volume = sizes[0] * sizes[1] * sizes[2]
+      if volume <= 32768:
+        self.cmd(f"fill {' '.join(map(str, lower))} {' '.join(map(str, upper))} {block}")
+        continue
+      axis = max(range(3), key=sizes.__getitem__)
+      middle = (lower[axis] + upper[axis]) // 2
+      first_upper = upper.copy()
+      first_upper[axis] = middle
+      second_lower = lower.copy()
+      second_lower[axis] = middle + 1
+      pending.append((second_lower, upper))
+      pending.append((lower, first_upper))
 
-    for x_start in range(min_x, max_x + 1, 40):
-      x_end = min(x_start + 39, max_x)
-      sub_area = (x_end - x_start + 1) * (max_z - min_z + 1)
-      y_step = max(1, 25000 // max(1, sub_area))
-
-      for y_start in range(min_y, max_y + 1, y_step):
-        y_end = min(y_start + y_step - 1, max_y)
-        self.cmd(
-            f"fill {x_start} {y_start} {min_z} {x_end} {y_end} {max_z} {block}"
-        )
+  def clone(self, x1, y1, z1, x2, y2, z2, target_x, target_y, target_z):
+    """Copy a small, nonoverlapping region, including its air blocks."""
+    self.cmd(
+      f"clone {x1} {y1} {z1} {x2} {y2} {z2} "
+      f"{target_x} {target_y} {target_z} replace normal"
+    )
 
   def forceload(self, x1: int, z1: int, x2: int, z2: int, enable: bool = True):
     action = "add" if enable else "remove"

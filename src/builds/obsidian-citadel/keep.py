@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .geometry import CastleGeometry
+from .geometry import CastleGeometry, fill_columns
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -50,8 +50,10 @@ class CentralKeep:
     for floor_idx in range(4):
       base_y = g.y + (floor_idx * 9)
       for s in range(9):
-        self.mc.setblock(kx1 + 2, base_y + s, kz1 + 3 + s, "deepslate_brick_stairs[facing=south]")
-        self.mc.setblock(kx1 + 3, base_y + s, kz1 + 3 + s, "deepslate_brick_stairs[facing=south]")
+        self.mc.safe_fill(
+          kx1 + 2, base_y + s, kz1 + 3 + s,
+          kx1 + 3, base_y + s, kz1 + 3 + s, "deepslate_brick_stairs[facing=south]",
+        )
       cut_y = base_y + 9 if floor_idx < 3 else roof_y
       self.mc.safe_fill(kx1 + 2, cut_y, kz1 + 3, kx1 + 3, cut_y, kz1 + 12, "air")
 
@@ -84,9 +86,8 @@ class CentralKeep:
   def _furnish_floor_2_armory_and_storage(self, g, kx1, kz1, kx2, kz2):
     fy = g.y + 10
     # Smelting & Forging Station (East wall)
-    for z in range(g.cz - 6, g.cz + 7):
-      self.mc.setblock(kx2 - 1, fy, z, "blast_furnace[facing=west]")
-      self.mc.setblock(kx2 - 1, fy + 1, z, "smoker[facing=west]")
+    self.mc.safe_fill(kx2 - 1, fy, g.cz - 6, kx2 - 1, fy, g.cz + 6, "blast_furnace[facing=west]")
+    self.mc.safe_fill(kx2 - 1, fy + 1, g.cz - 6, kx2 - 1, fy + 1, g.cz + 6, "smoker[facing=west]")
     self.mc.setblock(kx2 - 3, fy, g.cz - 2, "anvil[facing=north]")
     self.mc.setblock(kx2 - 3, fy, g.cz, "grindstone[face=floor,facing=west]")
     self.mc.setblock(kx2 - 3, fy, g.cz + 2, "smithing_table")
@@ -95,23 +96,19 @@ class CentralKeep:
       for z in range(g.cz - 4, g.cz + 9, 2):
         self.mc.setblock(x, fy, z, "chest[facing=east,type=left]")
         self.mc.setblock(x + 1, fy, z, "chest[facing=east,type=right]")
-        self.mc.setblock(x, fy + 1, z, "barrel[facing=up]")
-        self.mc.setblock(x + 1, fy + 1, z, "barrel[facing=up]")
+        self.mc.safe_fill(x, fy + 1, z, x + 1, fy + 1, z, "barrel[facing=up]")
 
   def _furnish_floor_3_enchanting_library(self, g, kx1, kz1, kx2, kz2):
     fy = g.y + 19
     # Full Level-30 Enchanting Setup in center
     self.mc.setblock(g.cx, fy, g.cz, "enchanting_table")
-    for dx in range(-2, 3):
-      for dz in range(-2, 3):
-        if abs(dx) == 2 or abs(dz) == 2:
-          if not (dx == 0 and dz == 2):
-            self.mc.setblock(g.cx + dx, fy, g.cz + dz, "bookshelf")
-            self.mc.setblock(g.cx + dx, fy + 1, g.cz + dz, "bookshelf")
+    shelves = [(g.cx + dx, g.cz + dz)
+               for dx in range(-2, 3) for dz in range(-2, 3)
+               if (abs(dx) == 2 or abs(dz) == 2) and (dx, dz) != (0, 2)]
+    fill_columns(self.mc, shelves, fy, fy + 1, "bookshelf")
     # Brewing & Alchemy corner (Southeast)
-    for x in range(g.cx + 5, kx2 - 1):
-      self.mc.setblock(x, fy, kz2 - 1, "brewing_stand")
-      self.mc.setblock(x, fy, kz2 - 3, "cauldron")
+    self.mc.safe_fill(g.cx + 5, fy, kz2 - 1, kx2 - 2, fy, kz2 - 1, "brewing_stand")
+    self.mc.safe_fill(g.cx + 5, fy, kz2 - 3, kx2 - 2, fy, kz2 - 3, "cauldron")
     self.mc.setblock(g.cx + 4, fy, g.cz, "ender_chest[facing=west]")
     self.mc.setblock(g.cx + 4, fy + 1, g.cz, "soul_lantern")
 
@@ -119,9 +116,8 @@ class CentralKeep:
     fy = g.y + 28
     # Central War Strategy Table
     self.mc.safe_fill(g.cx - 3, fy, g.cz - 2, g.cx + 3, fy, g.cz + 2, "cartography_table")
-    for x in range(g.cx - 3, g.cx + 4):
-      self.mc.setblock(x, fy, g.cz - 3, "dark_oak_stairs[facing=south]")
-      self.mc.setblock(x, fy, g.cz + 3, "dark_oak_stairs[facing=north]")
+    self.mc.safe_fill(g.cx - 3, fy, g.cz - 3, g.cx + 3, fy, g.cz - 3, "dark_oak_stairs[facing=south]")
+    self.mc.safe_fill(g.cx - 3, fy, g.cz + 3, g.cx + 3, fy, g.cz + 3, "dark_oak_stairs[facing=north]")
     # Royal Sleeping Quarters (Southeast)
     self.mc.setblock(kx2 - 2, fy, kz2 - 2, "red_bed[facing=east,part=head]")
     self.mc.setblock(kx2 - 3, fy, kz2 - 2, "red_bed[facing=east,part=foot]")

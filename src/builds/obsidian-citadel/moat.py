@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .geometry import CastleGeometry
+from .geometry import CastleGeometry, fill_ring
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -37,48 +37,19 @@ class FoundationAndMoat:
         "deepslate_tiles",
     )
 
-    self.mc.safe_fill(
-        g.x1 - moat_outer,
-        g.y - 5,
-        g.z1 - moat_outer,
-        g.x2 + moat_outer,
-        g.y - 1,
-        g.z2 + moat_outer,
-        "air",
+    # Carve only the moat ring; the interior keeps its existing foundation.
+    fill_ring(
+      self.mc, g.x1 - moat_outer, g.y - 1, g.z1 - moat_outer,
+      g.x2 + moat_outer, g.y - 1, g.z2 + moat_outer,
+      moat_outer - moat_inner, "air",
     )
-    self.mc.safe_fill(
-        g.x1 - moat_outer,
-        g.y - 5,
-        g.z1 - moat_outer,
-        g.x2 + moat_outer,
-        g.y - 2,
-        g.z2 + moat_outer,
-        "lava",
+    fill_ring(
+      self.mc, g.x1 - moat_outer, g.y - 5, g.z1 - moat_outer,
+      g.x2 + moat_outer, g.y - 2, g.z2 + moat_outer,
+      moat_outer - moat_inner, "lava",
     )
-
-    # Magma block perimeter hazard along outer moat lip
-    for x in range(g.x1 - moat_outer - 1, g.x2 + moat_outer + 2):
-      self.mc.setblock(x, g.y - 1, g.z1 - moat_outer - 1, "magma_block")
-      self.mc.setblock(x, g.y - 1, g.z2 + moat_outer + 1, "magma_block")
-    for z in range(g.z1 - moat_outer - 1, g.z2 + moat_outer + 2):
-      self.mc.setblock(g.x1 - moat_outer - 1, g.y - 1, z, "magma_block")
-      self.mc.setblock(g.x2 + moat_outer + 1, g.y - 1, z, "magma_block")
-
-    self.mc.safe_fill(
-        g.x1 - moat_inner,
-        g.y - 6,
-        g.z1 - moat_inner,
-        g.x2 + moat_inner,
-        g.y - 2,
-        g.z2 + moat_inner,
-        "obsidian",
-    )
-    self.mc.safe_fill(
-        g.x1 - moat_inner,
-        g.y - 1,
-        g.z1 - moat_inner,
-        g.x2 + moat_inner,
-        g.y - 1,
-        g.z2 + moat_inner,
-        "deepslate_tiles",
+    fill_ring(
+      self.mc, g.x1 - moat_outer - 1, g.y - 1, g.z1 - moat_outer - 1,
+      g.x2 + moat_outer + 1, g.y - 1, g.z2 + moat_outer + 1,
+      1, "magma_block",
     )

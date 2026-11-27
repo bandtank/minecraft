@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import math
-from .geometry import CastleGeometry
+from .geometry import CastleGeometry, fill_columns
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -45,57 +45,69 @@ class CornerTowers:
         ring.append((sx, sz, facing))
     return ring
 
+  def _build_shaft(self, tx, tz):
+    g = self.geo
+    cells = self._get_circle_offsets(5.5)
+    materials = {
+      "reinforced_deepslate": [(tx + dx, tz + dz) for dx, dz, d2 in cells if d2 > 4.2 ** 2],
+      "air": [(tx + dx, tz + dz) for dx, dz, d2 in cells if 1.5 ** 2 < d2 <= 4.2 ** 2],
+      "obsidian": [(tx + dx, tz + dz) for dx, dz, d2 in cells if d2 <= 1.5 ** 2],
+    }
+    for block, footprint in materials.items():
+      fill_columns(self.mc, footprint, g.y, g.y + g.tower_height - 1, block)
+
+  def _build_stairs(self, tx, tz, in_x, in_z):
+    g = self.geo
+    ring = self._build_spiral_ring()
+    period = min(g.tower_height, math.lcm(len(ring), 12))
+    # Stairs and lighting repeat together. Build one period, then copy it upward.
+    for step in range(period):
+      sx, sz, facing = ring[step % len(ring)]
+      self.mc.setblock(tx + sx, g.y + step, tz + sz, f"deepslate_brick_stairs[facing={facing}]")
+      if step % 12 == 6:
+        self.mc.setblock(tx + in_x, g.y + step, tz + in_z, "shroomlight")
+    for start in range(period, g.tower_height, period):
+      height = min(period, g.tower_height - start)
+      self.mc.clone(
+        tx - 3, g.y, tz - 3, tx + 3, g.y + height - 1, tz + 3,
+        tx - 3, g.y + start, tz - 3,
+      )
+
+  def _cut_doorways(self, tx, tz, in_x, in_z):
+    g = self.geo
+    self.mc.safe_fill(tx + in_x * 4, g.y, tz - 1, tx + in_x * 6, g.y + 3, tz + 1, "air")
+    rampart_y = g.y + g.wall_height + 1
+    self.mc.safe_fill(
+      tx - 1, rampart_y, tz + in_z * 4,
+      tx + 1, rampart_y + 3, tz + in_z * 6, "air",
+    )
+
+  def _build_crown(self, tx, tz):
+    g = self.geo
+    y = g.y + g.tower_height
+    cells = self._get_circle_offsets(6.5)
+    deck = [(tx + dx, tz + dz) for dx, dz, d2 in cells if d2 > 4.2 ** 2]
+    opening = [(tx + dx, tz + dz) for dx, dz, d2 in cells if d2 <= 4.2 ** 2]
+    battlements = [(tx + dx, tz + dz) for dx, dz, d2 in cells
+                   if d2 > 5.5 ** 2 and (dx + dz) % 2 == 0]
+    lanterns = [(tx + dx, tz + dz) for dx, dz, d2 in cells
+                if d2 > 5.5 ** 2 and (dx + dz) % 2 == 0 and dx * dz % 6 == 0]
+    fill_columns(self.mc, deck, y, y, "netherite_block")
+    fill_columns(self.mc, opening, y, y, "air")
+    fill_columns(self.mc, battlements, y + 1, y + 1, "crying_obsidian")
+    fill_columns(self.mc, lanterns, y + 2, y + 2, "soul_lantern")
+
   def build(self):
     print("3/7 Raising cylindrical corner towers with circular spiral staircases...")
     g = self.geo
     corners = [
-        (g.x1 + 3, g.z1 + 3, 1, 1),
-        (g.x1 + 3, g.z2 - 3, 1, -1),
-        (g.x2 - 3, g.z1 + 3, -1, 1),
-        (g.x2 - 3, g.z2 - 3, -1, -1),
+      (g.x1 + 3, g.z1 + 3, 1, 1),
+      (g.x1 + 3, g.z2 - 3, 1, -1),
+      (g.x2 - 3, g.z1 + 3, -1, 1),
+      (g.x2 - 3, g.z2 - 3, -1, -1),
     ]
-    top_y = g.y + g.tower_height - 1
-
-    # Cylindrical geometry: Outer R=5.5 (11-block diameter), Inner R=4.2, Core R=1.5
-    shaft_cells = self._get_circle_offsets(5.5)
-    crown_cells = self._get_circle_offsets(6.5)
-    spiral_ring = self._build_spiral_ring()
-
-    # Build horizontal column slices so vertical fills are super fast!
-    outer_cols = [(dx, dz) for dx, dz, d2 in shaft_cells if d2 > 4.2 * 4.2]
-    air_cols = [(dx, dz) for dx, dz, d2 in shaft_cells if 1.5 * 1.5 < d2 <= 4.2 * 4.2]
-    core_cols = [(dx, dz) for dx, dz, d2 in shaft_cells if d2 <= 1.5 * 1.5]
-
     for tx, tz, in_x, in_z in corners:
-      # Vertical cylinder shaft
-      for dx, dz in outer_cols:
-        self.mc.safe_fill(tx + dx, g.y, tz + dz, tx + dx, top_y, tz + dz, "reinforced_deepslate")
-      for dx, dz in air_cols:
-        self.mc.safe_fill(tx + dx, g.y, tz + dz, tx + dx, top_y, tz + dz, "air")
-      for dx, dz in core_cols:
-        self.mc.safe_fill(tx + dx, g.y, tz + dz, tx + dx, top_y, tz + dz, "obsidian")
-
-      # Circular spiral staircase climbing all 80 blocks
-      for step in range(g.tower_height):
-        sx, sz, facing = spiral_ring[step % len(spiral_ring)]
-        self.mc.setblock(tx + sx, g.y + step, tz + sz, f"deepslate_brick_stairs[facing={facing}]")
-        if step % 12 == 6:
-          self.mc.setblock(tx + in_x, g.y + step, tz + in_z, "shroomlight")
-
-      # Ground entrance doorway facing courtyard
-      self.mc.safe_fill(tx + (in_x * 4), g.y, tz - 1, tx + (in_x * 6), g.y + 3, tz + 1, "air")
-      # Rampart walkway doorway
-      rampart_y = g.y + g.wall_height + 1
-      self.mc.safe_fill(tx - 1, rampart_y, tz + (in_z * 4), tx + 1, rampart_y + 3, tz + (in_z * 6), "air")
-
-      # Flared circular Netherite observation deck & battlements
-      crown_y = g.y + g.tower_height
-      for dx, dz, d2 in crown_cells:
-        if d2 > 4.2 * 4.2:
-          self.mc.setblock(tx + dx, crown_y, tz + dz, "netherite_block")
-          if d2 > 5.5 * 5.5 and (dx + dz) % 2 == 0:
-            self.mc.setblock(tx + dx, crown_y + 1, tz + dz, "crying_obsidian")
-            if (dx * dz) % 6 == 0:
-              self.mc.setblock(tx + dx, crown_y + 2, tz + dz, "soul_lantern")
-        else:
-          self.mc.setblock(tx + dx, crown_y, tz + dz, "air")
+      self._build_shaft(tx, tz)
+      self._build_stairs(tx, tz, in_x, in_z)
+      self._cut_doorways(tx, tz, in_x, in_z)
+      self._build_crown(tx, tz)
