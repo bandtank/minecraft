@@ -1,7 +1,8 @@
-"""Create, edit, copy, and list projects with relative profile placements."""
+"""Create, edit, copy, rename, and list projects with relative profile placements."""
 import argparse
 from copy import deepcopy
-from dataclasses import replace
+from dataclasses import asdict, replace
+import json
 import shlex
 
 from tools.build_cli import prompt, show_project
@@ -10,6 +11,7 @@ from tools.project_settings import (
   PROJECTS_DIR, Offset, Placement, Project, load_project, project_path,
   resolve_project, save_project,
 )
+from tools.project_landscape import project_snapshot_dir, read_manifest, write_manifest
 
 
 def ask_choice(label, choices, default):
@@ -113,6 +115,25 @@ def copy_project(source, name):
   return replace(project, name=name, origin=origin)
 
 
+def rename_project(source, name):
+  project = replace(load_project(source), name=name).validate()
+  destination = project_path(name)
+  if source == name:
+    return
+  old_snapshots = project_snapshot_dir(source)
+  new_snapshots = project_snapshot_dir(name)
+  if destination.exists() or new_snapshots.exists():
+    raise ValueError(f"Project or snapshots named '{name}' already exist.")
+  manifest = read_manifest(source) if (old_snapshots / "manifest.json").exists() else None
+  destination.write_text(json.dumps(asdict(project), indent=2, ensure_ascii=False) + "\n")
+  if old_snapshots.exists():
+    old_snapshots.rename(new_snapshots)
+  if manifest is not None:
+    manifest["project"]["name"] = name
+    write_manifest(name, manifest)
+  project_path(source).unlink()
+
+
 def list_projects():
   print(f"{'PROJECT':24} | {'X':>10} | {'Y':>7} | {'Z':>10} | {'PLACEMENTS':>10}")
   print("-+-".join("-" * width for width in (24, 10, 7, 10, 10)))
@@ -126,6 +147,10 @@ def list_projects():
 def run_command(args):
   if args.command in (None, "list"):
     list_projects()
+    return
+  if args.command == "rename":
+    rename_project(args.source, args.name)
+    print(f"Renamed project '{args.source}' to '{args.name}'.")
     return
   if args.command == "create":
     project = create_project()
@@ -149,6 +174,9 @@ def create_parser():
   copy = commands.add_parser("copy", help="Copy a layout and choose a new world origin")
   copy.add_argument("source", help="Existing project name")
   copy.add_argument("name", help="New project name")
+  rename = commands.add_parser("rename", help="Rename a project and move its landscape snapshots")
+  rename.add_argument("source", help="Existing project name")
+  rename.add_argument("name", help="New project name")
   return parser
 
 

@@ -1,14 +1,14 @@
 {
-  "name": "Test Project",
+  "name": "Remote Homestead",
   "origin": {
     "x": -39788,
-    "y": 76,
+    "y": 64,
     "z": 250
   },
   "placements": [
     {
       "name": "House 0",
-      "profile": "Test House",
+      "profile": "Little House",
       "offset": {
         "x": 0,
         "y": 0,
@@ -18,7 +18,7 @@
     },
     {
       "name": "House 1",
-      "profile": "Test House",
+      "profile": "Little House",
       "offset": {
         "x": 22,
         "y": 0,
@@ -28,7 +28,7 @@
     },
     {
       "name": "House 2",
-      "profile": "Test House",
+      "profile": "Little House",
       "offset": {
         "x": 0,
         "y": 0,
@@ -38,7 +38,7 @@
     },
     {
       "name": "House 3",
-      "profile": "Test House",
+      "profile": "Little House",
       "offset": {
         "x": 22,
         "y": 0,

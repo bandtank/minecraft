@@ -1,6 +1,7 @@
 """Relative projects, oriented components, and project-scoped landscape reset."""
 from contextlib import redirect_stdout
 from copy import deepcopy
+from dataclasses import asdict
 from io import StringIO
 import json
 from pathlib import Path
@@ -14,12 +15,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 
 import build
 import projects
+import profiles
 import reset
 from tools import build_settings, landscape, project_settings
 from tools.build_settings import BuildProfile, Origin, save_profile
 from tools.plot_snapshot import capture
+from tools.plot_snapshot import read_snapshot, write_snapshot
 from tools.orientation import placement_bounds
-from tools.project_landscape import load_project_originals, manifest_path, placement_snapshot_path
+from tools.project_landscape import load_project_originals, manifest_path, placement_snapshot_path, project_snapshot_dir
 from tools.project_settings import Offset, Placement, Project, load_project, project_bounds, resolve_project, save_project
 from tools.scan_world import world_identity
 from test_landscape import MemoryRCON, RemoteFixture, make_world, snapshot_blocks
@@ -265,6 +268,98 @@ class ProjectTests(unittest.TestCase):
     self.assertEqual(copied.origin, Origin(200, 70, 300))
     self.assertEqual(copied.placements, self.project.placements)
     self.assertEqual(path.read_bytes(), before)
+
+  def test_rename_unbuilt_project_without_source_profiles_or_connection(self):
+    build_settings.profile_path(self.source.name).unlink()
+    with patch.object(sys, 'argv', ['projects.py', 'rename', self.project.name, 'New Town']), redirect_stdout(StringIO()):
+      projects.main()
+    renamed = load_project('New Town')
+    self.assertEqual(renamed.origin, self.project.origin)
+    self.assertEqual(renamed.placements, self.project.placements)
+    self.assertFalse(project_settings.project_path(self.project.name).exists())
+    self.assertFalse(project_snapshot_dir('New Town').exists())
+
+  def test_rename_preserves_snapshots_and_reset_after_pending_layout_edit(self):
+    self.build_project()
+    self.build_project()
+    _, originals = load_project_originals(self.project.name)
+    saved = [snapshot_path.read_bytes() for _, _, snapshot_path in originals]
+    self.project.origin.y += 5
+    save_project(self.project)
+    self.events.clear()
+    projects.rename_project(self.project.name, 'New Town')
+    self.assertEqual(self.events, [])
+    self.assertFalse(project_snapshot_dir(self.project.name).exists())
+    self.assertEqual(load_project('New Town').origin.y, 5)
+    manifest, moved = load_project_originals('New Town')
+    self.assertEqual(manifest['project']['name'], 'New Town')
+    self.assertEqual(manifest['project']['origin']['y'], 0)
+    self.assertEqual([path.read_bytes() for _, _, path in moved], saved)
+    with patch.object(reset, 'load_connection'), patch('tools.rcon_helper.MinecraftBuilder', return_value=self.mc), redirect_stdout(StringIO()):
+      reset.reset_project('New Town')
+    self.assertEqual(self.mc.blocks, snapshot_blocks(self.original))
+
+  def test_rename_rejects_existing_project_or_snapshots(self):
+    path = project_settings.project_path(self.project.name)
+    original = path.read_bytes()
+    for name in ('Other Town', 'Snapshot Town'):
+      if name == 'Other Town':
+        save_project(Project(name, self.project.origin, self.project.placements))
+      else:
+        project_snapshot_dir(name).mkdir(parents=True)
+      with self.assertRaisesRegex(ValueError, 'already exist'):
+        projects.rename_project(self.project.name, name)
+      self.assertEqual(path.read_bytes(), original)
+
+  def test_profile_rename_preserves_standalone_snapshot_and_project_reset(self):
+    self.build_project()
+    self.build_project()
+    original = deepcopy(self.original)
+    original['profile'] = asdict(self.source)
+    write_snapshot(landscape.snapshot_path(self.source.name), original)
+    _, before = load_project_originals(self.project.name)
+    saved = [path.read_bytes() for _, _, path in before]
+    with patch.object(sys, 'argv', ['profiles.py', 'rename', self.source.name, 'Fancy House']), redirect_stdout(StringIO()):
+      profiles.main()
+    self.assertFalse(build_settings.profile_path(self.source.name).exists())
+    self.assertFalse(landscape.snapshot_path(self.source.name).exists())
+    renamed = build_settings.load_profile('Fancy House')
+    self.assertEqual(renamed.origin, self.source.origin)
+    self.assertEqual(renamed.settings, self.source.settings)
+    snapshot = read_snapshot(landscape.snapshot_path('Fancy House'))
+    self.assertEqual(snapshot['profile']['name'], 'Fancy House')
+    self.assertEqual(snapshot['id'], original['id'])
+    self.assertEqual(snapshot['runs'], original['runs'])
+    project = load_project(self.project.name)
+    self.assertEqual([p.profile for p in project.placements], ['Fancy House'] * 2)
+    self.assertEqual([p.name for p in project.placements], ['Front Cottage', 'Side Cottage'])
+    self.assertEqual(len(resolve_project(project)), 2)
+    manifest, after = load_project_originals(self.project.name)
+    self.assertEqual([p['profile'] for p in manifest['project']['placements']], ['Fancy House'] * 2)
+    self.assertEqual([path.read_bytes() for _, _, path in after], saved)
+    with patch.object(reset, 'load_connection'), patch('tools.rcon_helper.MinecraftBuilder', return_value=self.mc), redirect_stdout(StringIO()):
+      reset.reset_project(self.project.name)
+    self.assertEqual(self.mc.blocks, snapshot_blocks(self.original))
+
+  def test_profile_rename_without_snapshot_updates_project_references(self):
+    profiles.rename_profile(self.source.name, 'Fancy House')
+    self.assertFalse(landscape.snapshot_path('Fancy House').exists())
+    self.assertEqual(load_project(self.project.name).placements[0].profile, 'Fancy House')
+    self.assertEqual(build_settings.load_profile('Fancy House').build, 'small house')
+
+  def test_profile_rename_rejects_existing_profile_or_snapshot(self):
+    path = build_settings.profile_path(self.source.name)
+    original = path.read_bytes()
+    for name in ('Other House', 'Snapshot House'):
+      if name == 'Other House':
+        save_profile(BuildProfile(name, 'small house'))
+      else:
+        landscape.snapshot_path(name).parent.mkdir(parents=True, exist_ok=True)
+        landscape.snapshot_path(name).touch()
+      with self.assertRaisesRegex(ValueError, 'already exist'):
+        profiles.rename_profile(self.source.name, name)
+      self.assertEqual(path.read_bytes(), original)
+      self.assertEqual(load_project(self.project.name).placements[0].profile, self.source.name)
 
 
 if __name__ == '__main__':

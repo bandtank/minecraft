@@ -91,6 +91,16 @@ profile, build, X, Y, and Z. Explicit `list` works too. Copies are independent
 profiles; editing one does not change the original. Profiles live in
 `profiles/<name>.json` and can be shared without sharing credentials.
 
+Rename a profile without resetting its build:
+
+```bash
+python src/profiles.py rename "Test House" "Garden Cottage"
+```
+
+This renames the profile and its standalone landscape snapshot, and updates
+source-profile references in projects and their saved snapshot manifests.
+Project placement names and coordinates stay the same.
+
 ## Run a build
 
 ```bash
@@ -130,6 +140,12 @@ With no arguments, `projects.py` lists saved projects in a fixed-width table.
 `create` asks for the project name, world origin, source profiles, placement
 names, offsets, and alpha. `edit` can keep, edit, remove, or add placements.
 `copy` keeps the layout and asks for a new world origin.
+`rename` changes the project name and moves its landscape snapshots without
+changing the world or requiring a reset:
+
+```bash
+python src/projects.py rename "Riverside Village" "Riverside Town"
+```
 
 For example, `projects/Riverside Village.json` could contain:
 

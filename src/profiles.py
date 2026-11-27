@@ -1,9 +1,10 @@
-"""Create, edit, duplicate, and list named build placements."""
+"""Create, edit, duplicate, rename, and list named build placements."""
 import argparse
 import shlex
 from dataclasses import replace
 
 from tools.build_cli import prompt, show_preview
+from tools.profile_rename import rename_profile
 from tools.build_settings import (
   BuildProfile,
   Origin,
@@ -113,6 +114,10 @@ def run_command(args):
   if args.command in (None, "list"):
     list_profiles()
     return
+  if args.command == "rename":
+    rename_profile(args.source, args.name)
+    print(f"Renamed profile '{args.source}' to '{args.name}'.")
+    return
 
   names = sorted(path.stem for path in PROFILES_DIR.glob("*.json"))
   print("Saved profiles: " + (", ".join(names) or "none"))
@@ -134,6 +139,9 @@ def create_parser():
   copy = commands.add_parser("copy", help="Duplicate a profile and edit its new placement")
   copy.add_argument("source", help="Existing profile name")
   copy.add_argument("name", help="New profile name")
+  rename = commands.add_parser("rename", help="Rename a profile, its snapshots, and project references")
+  rename.add_argument("source", help="Existing profile name")
+  rename.add_argument("name", help="New profile name")
   commands.add_parser("list", help="List saved profiles")
   return parser
 
