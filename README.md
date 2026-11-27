@@ -69,6 +69,15 @@ python src/profiles.py edit mountain-citadel
 python src/profiles.py copy mountain-citadel riverside-citadel
 ```
 
+Names can include spaces, uppercase letters, Unicode, and punctuation. Quote
+names containing spaces or shell characters in commands:
+
+```bash
+python src/profiles.py create "Test Castle"
+python src/profiles.py copy "Test Castle" "Castle by the River"
+python src/build.py --profile "Test Castle" --preview
+```
+
 With no arguments, `profiles.py` lists profiles in a fixed-width table containing
 profile, build, X, Y, and Z. Explicit `list` works too. Copies are independent
 profiles; editing one does not change the original. Profiles live in

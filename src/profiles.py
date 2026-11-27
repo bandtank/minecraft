@@ -1,5 +1,6 @@
 """Create, edit, duplicate, and list named build placements."""
 import argparse
+import shlex
 from dataclasses import replace
 
 from tools.build_cli import prompt, show_preview
@@ -52,7 +53,7 @@ def choose_build():
 def create_profile(name):
   if profile_path(name).exists():
     raise ValueError(
-      f"Profile '{name}' already exists. Use python src/profiles.py edit {name}."
+      f"Profile '{name}' already exists. Use python src/profiles.py edit {shlex.quote(name)}."
     )
   return BuildProfile(name=name, build=choose_build())
 
@@ -101,8 +102,9 @@ def save_and_preview(profile):
   show_preview(profile)
   save_profile(profile)
   print(f"Saved profiles/{profile.name}.json")
-  print(f"Preview: python src/build.py --profile {profile.name} --preview")
-  print(f"Build:   python src/build.py --profile {profile.name}")
+  name = shlex.quote(profile.name)
+  print(f"Preview: python src/build.py --profile {name} --preview")
+  print(f"Build:   python src/build.py --profile {name}")
 
 
 def run_command(args):

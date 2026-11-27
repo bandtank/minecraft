@@ -1,10 +1,11 @@
 """Connection settings, named placement profiles, and build discovery."""
+import hashlib
 import importlib.util
 import json
 import os
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-import re
+import shlex
 import sys
 
 from .environment import load_environment
@@ -12,12 +13,13 @@ from .environment import load_environment
 ROOT = Path(__file__).resolve().parents[2]
 PROFILES_DIR = ROOT / "profiles"
 BUILDS_DIR = ROOT / "src" / "builds"
-NAME_PATTERN = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}\Z")
 
 
 def check_name(name):
-  if not isinstance(name, str) or not NAME_PATTERN.fullmatch(name):
-    raise ValueError("Names must use 1–64 lowercase letters, numbers, hyphens or underscores.")
+  if not isinstance(name, str) or not name.strip():
+    raise ValueError("Enter a name.")
+  if name in (".", "..") or "/" in name or "\0" in name:
+    raise ValueError("Names must be a single file or folder name.")
   return name
 
 
@@ -56,7 +58,8 @@ def load_build(name):
   if not (directory / "builder.py").is_file():
     raise ValueError(f"Build '{name}' not found in src/builds/.")
   # A package per named build allows its source files to use relative imports.
-  package_name = "_world_build_" + name
+  package_id = hashlib.sha256(str(directory.resolve()).encode()).hexdigest()
+  package_name = "_world_build_" + package_id
   spec = importlib.util.spec_from_file_location(
     package_name, directory / "__init__.py", submodule_search_locations=[str(directory)])
   package = importlib.util.module_from_spec(spec)
@@ -78,7 +81,7 @@ def load_profile(name):
     data = json.loads(profile_path(name).read_text())
     profile = BuildProfile(**{**data, "origin": Origin(**data["origin"])})
   except FileNotFoundError:
-    raise ValueError(f"Profile '{name}' not found. Run python src/profiles.py create {name} to create it.") from None
+    raise ValueError(f"Profile '{name}' not found. Run python src/profiles.py create {shlex.quote(name)} to create it.") from None
   except (KeyError, TypeError, json.JSONDecodeError) as exc:
     raise ValueError(f"Invalid profile '{name}': {exc}") from None
   if profile.name != name:
