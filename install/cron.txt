@@ -1,0 +1,11 @@
+# 1. Run 60 seconds after boot to let the internet connection stabilize
+@reboot sleep 60 && /home/anthony/Minecraft/.venv/bin/python /home/anthony/Minecraft/src/ip_update.py >> /home/anthony/Minecraft/logs/ip_update.log 2>&1
+
+# 2. Run every 5 minutes during standard system runtime
+*/5 * * * * /home/anthony/Minecraft/.venv/bin/python /home/anthony/Minecraft/src/ip_update.py >> /home/anthony/Minecraft/logs/ip_update.log 2>&1
+
+# Every 6 hours; keep the existing hourly tier name for stored backups
+0 */6 * * * /bin/bash /home/anthony/Minecraft/src/mc_onedrive_backup.sh hourly >/dev/null 2>&1
+15 3 * * * /bin/bash /home/anthony/Minecraft/src/mc_onedrive_backup.sh daily >/dev/null 2>&1
+30 4 * * 0 /bin/bash /home/anthony/Minecraft/src/mc_onedrive_backup.sh weekly >/dev/null 2>&1
+

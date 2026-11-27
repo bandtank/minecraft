@@ -1,0 +1,16 @@
+{
+  "name": "obsidian-citadel",
+  "build": "obsidian-citadel",
+  "origin": {
+    "x": -40011,
+    "y": 80,
+    "z": 152
+  },
+  "settings": {
+    "width": 80,
+    "length": 80,
+    "wall_height": 16,
+    "tower_height": 80,
+    "chunk_pad": 18
+  }
+}
