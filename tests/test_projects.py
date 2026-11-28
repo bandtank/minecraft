@@ -167,6 +167,25 @@ class ProjectTests(unittest.TestCase):
     self.assertNotEqual(originals[0][2], path)
     self.assertEqual(path.read_bytes(), first)
 
+  def test_standalone_road_rebuild_restores_old_plot_and_snapshots_new_coordinates(self):
+    profile = BuildProfile('Road', 'road', Origin(0, 0, 0), {'width': 3, 'length': 5})
+    with patch.object(build, 'load_connection'), patch('tools.rcon_helper.MinecraftBuilder', return_value=self.mc), redirect_stdout(StringIO()):
+      build.run_build(profile)
+      original = landscape.load_original('Road')
+      profile.origin = Origin(3, 2, 2)
+      self.events.clear()
+      build.run_build(profile)
+    self.assertEqual(self.events[:3], ['restore', 'scan', 'build'])
+    snapshot = landscape.load_original('Road')
+    self.assertNotEqual(snapshot['id'], original['id'])
+    self.assertEqual(snapshot['bounds'], [[3, 1, 2], [5, 3, 6]])
+    self.assertEqual(snapshot['profile']['origin'], {'x': 3, 'y': 2, 'z': 2})
+    for point, block in snapshot_blocks(original).items():
+      self.assertEqual(self.mc.blocks[point], block)
+    with redirect_stdout(StringIO()):
+      landscape.restore_original(self.mc, snapshot)
+    self.assertEqual(self.mc.blocks, snapshot_blocks(self.original))
+
   def test_snapshot_manifest_keeps_layout_and_rotation(self):
     self.build_project()
     manifest, originals = load_project_originals(self.project.name)

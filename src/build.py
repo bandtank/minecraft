@@ -16,7 +16,7 @@ def run_build(profile):
   builder = load_build(profile.build)
   mc = MinecraftBuilder(connection.host, connection.port, connection.password)
   try:
-    snapshot = ensure_original(mc, profile, builder.bounds(profile))
+    snapshot = ensure_original(mc, profile, builder.bounds(profile), refresh=True)
     mc.entity_tag = entity_tag(snapshot)
     builder.build(mc, profile)
   finally:

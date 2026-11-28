@@ -17,6 +17,7 @@ The server checkout lives at `~/Minecraft`; scripts run directly from the repo.
     cron.txt                      # Updater and backup schedules
   src/
     build.py                      # Capture original plot, then build
+    designs.py                     # List and delete reusable build designs
     reset.py                      # Restore the locally captured landscape
     connect.py                    # RCON setup and connection check
     profiles.py                   # Create, edit, copy, and list placements
@@ -101,6 +102,31 @@ python src/profiles.py rename "Test House" "Garden Cottage"
 This renames the profile and its standalone landscape snapshot, and updates
 source-profile references in projects and their saved snapshot manifests.
 Project placement names and coordinates stay the same.
+
+## Delete builds, profiles, and projects
+
+```bash
+python src/projects.py delete "Old Town"
+python src/profiles.py delete "Old House"
+python src/designs.py delete "unused design"
+```
+
+Deleting a project removes its JSON definition and its entire snapshot folder,
+including captures from previous rebuilds. Deleting a profile removes its JSON
+definition and standalone snapshot. Deleting a build removes its entire source
+folder under `src/builds/`; snapshots belong to profiles and projects, not designs.
+These commands leave the Minecraft world unchanged. Reset before deleting if
+you want the original landscape restored, because deletion removes those snapshots.
+The delete commands also clean matching snapshots if the profile or project
+definition was already removed manually.
+
+A profile referenced by a project cannot be deleted until its placements are
+removed or the project is deleted. A build referenced by profiles cannot be
+deleted until those profiles are removed or changed to another design. The
+command lists the references to update. Snapshot manifests do not prevent
+deletion.
+
+Run `python src/designs.py` (or `list`) to list available designs.
 
 ## Run a build
 
@@ -308,10 +334,11 @@ On the first real build, the runner:
 
 Snapshots include air, full block states, and block-entity data such as container
 contents and sign text. They contain only the plot, rather than full chunks or a
-full-world backup. A failed capture stops construction. Re-running a standalone
-profile build reuses its original snapshot, keeping a partially built structure
-out of the baseline. Use a copied profile for a different location. Project
-builds restore the previous landscape and recapture before building again.
+full-world backup. A failed capture stops construction. Rebuilding either a
+standalone profile or a project restores its previous landscape, captures the
+current plot, and then builds. This also works after changing coordinates or
+dimensions. Copy a profile or project when you want to keep the existing build
+and place another instance elsewhere.
 
 Reset uses the saved bounds and world identity, independent of later edits to
 the design. It uploads temporary vanilla structure templates, briefly freezes

@@ -397,6 +397,24 @@ class LandscapeTests(unittest.TestCase):
     with self.assertRaisesRegex(ValueError, 'another plot'):
       landscape.ensure_original(self.mc, moved, load_build('small house').bounds(moved))
 
+  def test_failed_refresh_keeps_previous_snapshot(self):
+    self.capture_original()
+    path = landscape.snapshot_path(self.profile.name)
+    previous = path.read_bytes()
+    self.remote.fail_scan = True
+    with self.assertRaises(OSError), redirect_stdout(StringIO()):
+      landscape.ensure_original(self.mc, self.profile, self.bounds, refresh=True)
+    self.assertEqual(path.read_bytes(), previous)
+    self.assertTrue(self.mc.saving)
+
+  def test_failed_restore_prevents_standalone_refresh_scan(self):
+    self.capture_original()
+    self.remote.calls.clear()
+    self.mc.fail_place = True
+    with self.assertRaises(ValueError), redirect_stdout(StringIO()):
+      landscape.ensure_original(self.mc, self.profile, self.bounds, refresh=True)
+    self.assertFalse(any(call[0] == '--scan' for call in self.remote.calls))
+
   def test_multiple_templates_cover_only_snapshot_bounds(self):
     snapshot = deepcopy(self.snapshot)
     snapshot['bounds'] = [[0, 0, 0], [39, 1, 2]]

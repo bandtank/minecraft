@@ -1,4 +1,4 @@
-"""Create, edit, copy, rename, and list projects with relative profile placements."""
+"""Create, edit, copy, rename, delete, and list projects with relative profile placements."""
 import argparse
 from copy import deepcopy
 from dataclasses import asdict, replace
@@ -12,6 +12,7 @@ from tools.project_settings import (
   resolve_project, save_project,
 )
 from tools.project_landscape import project_snapshot_dir, read_manifest, write_manifest
+from tools.catalog import delete_project
 
 
 def ask_choice(label, choices, default):
@@ -152,6 +153,10 @@ def run_command(args):
     rename_project(args.source, args.name)
     print(f"Renamed project '{args.source}' to '{args.name}'.")
     return
+  if args.command == "delete":
+    delete_project(args.name)
+    print(f"Deleted project '{args.name}'.")
+    return
   if args.command == "create":
     project = create_project()
   elif args.command == "copy":
@@ -177,6 +182,8 @@ def create_parser():
   rename = commands.add_parser("rename", help="Rename a project and move its landscape snapshots")
   rename.add_argument("source", help="Existing project name")
   rename.add_argument("name", help="New project name")
+  delete = commands.add_parser("delete", help="Delete a project definition and its snapshots")
+  delete.add_argument("name", help="Project name")
   return parser
 
 

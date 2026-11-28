@@ -130,16 +130,19 @@ def verify_live_world(mc, identity):
     raise ValueError("RCON and SSH point to different worlds. Check the connection settings.")
 
 
-def ensure_original(mc, profile, bounds, *, path=None):
+def ensure_original(mc, profile, bounds, *, path=None, refresh=False):
   settings = ssh_settings()
   identity = json.loads(remote_command(settings, ["--describe"]))
   verify_live_world(mc, identity)
   path = Path(path) if path is not None else snapshot_path(profile.name)
   if path.exists():
     snapshot = read_snapshot(path)
-    verify_target(snapshot, settings, identity, bounds)
-    print(f"Using original landscape: {path}")
-    return snapshot
+    verify_target(snapshot, settings, identity, None if refresh else bounds)
+    if not refresh:
+      print(f"Using original landscape: {path}")
+      return snapshot
+    print(f"Restoring previous landscape: {path}")
+    restore_original(mc, snapshot)
 
   print(f"Scanning {volume(bounds):,} blocks before building...")
   with loaded_plot(mc, bounds):
