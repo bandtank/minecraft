@@ -263,9 +263,21 @@ implicitly.
 
 ## Rectangular roads
 
-The `road` design creates a polished-andesite rectangle. Configure `width`
-(X blocks) and `length` (Z blocks) when creating or editing its profile. Defaults
-are 5 × 20 blocks. The origin's Y is the walking height: the road surface is at
+The `road` design creates a rectangle with a configurable `material`, defaulting
+to `black_concrete`. Configure `width` (X blocks), `length` (Z blocks), and
+`material` when creating or editing its profile. Dimensions default to 5 × 20
+blocks. For example:
+
+```json
+"settings": {
+  "width": 5,
+  "length": 40,
+  "material": "stone_bricks"
+}
+```
+
+Profiles without a material setting use `black_concrete`.
+The origin's Y is the walking height: the road surface is at
 Y − 1, matching the small house's garden paths, with two blocks of clearance.
 
 ```bash

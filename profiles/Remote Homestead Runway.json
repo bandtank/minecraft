@@ -8,6 +8,7 @@
   },
   "settings": {
     "width": 13,
-    "length": 160
+    "length": 160,
+    "material": "polished_andesite"
   }
 }
