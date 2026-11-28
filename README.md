@@ -28,6 +28,7 @@ The server checkout lives at `~/Minecraft`; scripts run directly from the repo.
     builds/
       obsidian-citadel/            # Castle design
       small house/                # Cottage and landscaped showcase plot
+      road/                       # Configurable rectangular road
   profiles/
     Test Castle.json               # Original citadel placement
   projects/                       # Saved project origins and component layouts
@@ -233,6 +234,22 @@ from the design, so the same house can be demonstrated elsewhere.
 Use the targeted landscape reset below for the showcase. Choose the placement
 coordinates before the first build; the design does not create a profile
 implicitly.
+
+## Rectangular roads
+
+The `road` design creates a polished-andesite rectangle. Configure `width`
+(X blocks) and `length` (Z blocks) when creating or editing its profile. Defaults
+are 5 × 20 blocks. The origin's Y is the walking height: the road surface is at
+Y − 1, matching the small house's garden paths, with two blocks of clearance.
+
+```bash
+python src/profiles.py create  # Choose road as the build design
+python src/build.py --profile "Village Road" --preview
+python src/build.py --profile "Village Road"
+```
+
+Use the profile name you entered in the wizard. Roads support project placement,
+quarter-turn rotation, and landscape reset like other builds.
 
 ## Add a build design
 

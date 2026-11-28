@@ -1,0 +1,13 @@
+{
+  "name": "Remote Homestead Runway",
+  "build": "road",
+  "origin": {
+    "x": -39823,
+    "y": 64,
+    "z": 125
+  },
+  "settings": {
+    "width": 13,
+    "length": 160
+  }
+}
